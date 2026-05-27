@@ -24,3 +24,14 @@ var (
 	ErrBootstrapCycle            = errors.New("plugin dependency cycle detected")
 	ErrBootstrapMissingHardDep   = errors.New("plugin hard dependency not in registry")
 )
+
+type PluginToolError struct {
+	Message string
+}
+
+func (e *PluginToolError) Error() string {
+	if e == nil {
+		return ""
+	}
+	return e.Message
+}

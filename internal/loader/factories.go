@@ -262,9 +262,7 @@ func (r *extismPluginRunner) CallFunc(name string, input []byte) ([]byte, error)
 		return nil, err
 	}
 	if rc != 0 {
-		// WASM function returned a non-zero exit code indicating an error.
-		// The output buffer contains the error message.
-		return nil, fmt.Errorf("%s", string(out))
+		return nil, &PluginToolError{Message: string(out)}
 	}
 	return out, nil
 }

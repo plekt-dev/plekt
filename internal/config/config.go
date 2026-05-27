@@ -124,4 +124,7 @@ type LoaderConfig struct {
 	ReloadDrainTimeout   time.Duration `yaml:"reload_drain_timeout"`
 	WASMMemoryLimitPages uint32        `yaml:"wasm_memory_limit_pages"`
 	AutoLoadOnStartup    bool          `yaml:"auto_load_on_startup"`
+	// AllowUnsignedPlugins lifts the strict-registry / signature-mismatch
+	// checks at plugin load time. Local development only.
+	AllowUnsignedPlugins bool `yaml:"allow_unsigned_plugins"`
 }

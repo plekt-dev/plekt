@@ -141,7 +141,7 @@ func (e *FederatedMCPEndpoint) handleToolsCall(w http.ResponseWriter, r *http.Re
 	result, err := e.dispatcher.Dispatch(r.Context(), params.Name, args)
 	durationMs := time.Since(start).Milliseconds()
 
-	isError := err != nil
+	isError := err != nil || result.IsError
 
 	pluginName := ""
 	if pn, _, ok := pluginNameFromFederatedTool(params.Name); ok {
