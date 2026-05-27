@@ -100,6 +100,9 @@ func buildInfrastructure(cfg config.Config) (*infrastructure, error) {
 	infra.stack.push(registryStore)
 
 	manager := loader.NewManager(cfg, bus, registryStore)
+	if cfg.Loader.AllowUnsignedPlugins {
+		loader.AllowUnsignedPlugins(manager, true)
+	}
 	infra.manager = manager
 
 	hostGrantsDB, err := sql.Open("sqlite", db.WithSystemPragmas(filepath.Join(cfg.DataDir, "host_grants.db")))

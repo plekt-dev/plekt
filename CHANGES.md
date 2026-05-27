@@ -1,3 +1,15 @@
+# 1.2.0 (27.05.2026)
+
+## Fixes
+- Plugin tool errors (WASM rc != 0 with message) now surface to MCP clients as `ToolsCallResult{isError:true, content:[{text:<plugin message>}]}`. Previously every plugin-level error collapsed to a generic JSON-RPC `-32603 internal server error`, hiding cases like "entry not found: 118" and making `notes_plugin.update_entry` / `delete_entry` look broken when the real cause was an invalid id.
+- `EventMCPToolCalled.IsError` now also reflects `result.IsError`, so observability still flags plugin-level errors after the surfacing change.
+
+## Security
+- Plugin tool error messages are sanitized via `isSafeErrorMessage` before being forwarded to MCP clients: messages containing filesystem paths (`/`, `\`), token markers, or `.db` / `.wasm` substrings are replaced with a generic `"tool error"` string. The original is logged server-side via slog for operators.
+
+## Features
+- `loader.allow_unsigned_plugins: true` in `config.yaml` now actually relaxes plugin trust checks (missing-from-registry + signature mismatch) at load time. The field was previously parsed but never wired to the loader, so unsigned/dev plugins failed to load regardless. Local development only — leave `false` in production.
+
 # 1.1.0 (17.04.2026)
 
 ## Features

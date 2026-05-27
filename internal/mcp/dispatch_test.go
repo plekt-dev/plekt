@@ -262,6 +262,88 @@ func TestPluginDispatcher_Dispatch_ManagerError(t *testing.T) {
 	}
 }
 
+func TestPluginDispatcher_Dispatch_PluginToolError_SurfacedAsIsError(t *testing.T) {
+	meta := loader.PluginMCPMeta{
+		PluginName: "myplugin",
+		Tools:      []loader.MCPTool{{Name: "do_thing", Description: "does thing"}},
+	}
+	mgr := newFakeManager()
+	mgr.callErr["myplugin/do_thing"] = &loader.PluginToolError{Message: "entry not found: 118"}
+
+	d := NewPluginDispatcher(mgr, meta)
+	result, err := d.Dispatch(context.Background(), "do_thing", json.RawMessage(`{}`))
+	if err != nil {
+		t.Fatalf("PluginToolError must not propagate as Go error, got %v", err)
+	}
+	if !result.IsError {
+		t.Error("IsError should be true for PluginToolError")
+	}
+	if len(result.Content) != 1 || result.Content[0].Text != "entry not found: 118" {
+		t.Errorf("Content = %+v, want single text item with plugin message", result.Content)
+	}
+}
+
+func TestFederatedDispatcher_Dispatch_PluginToolError_SurfacedAsIsError(t *testing.T) {
+	mgr := newFakeManager()
+	mgr.plugins = []loader.PluginInfo{{Name: "myplugin"}}
+	mgr.meta["myplugin"] = loader.PluginMCPMeta{
+		PluginName: "myplugin",
+		Tools:      []loader.MCPTool{{Name: "do_thing"}},
+	}
+	mgr.callErr["myplugin/do_thing"] = &loader.PluginToolError{Message: "id is required"}
+
+	d := NewFederatedDispatcher(mgr, fakeHandler{})
+	result, err := d.Dispatch(context.Background(), "myplugin__do_thing", json.RawMessage(`{}`))
+	if err != nil {
+		t.Fatalf("PluginToolError must not propagate as Go error, got %v", err)
+	}
+	if !result.IsError {
+		t.Error("IsError should be true for PluginToolError")
+	}
+	if len(result.Content) != 1 || result.Content[0].Text != "id is required" {
+		t.Errorf("Content = %+v, want single text item with plugin message", result.Content)
+	}
+}
+
+func TestPluginDispatcher_Dispatch_PluginToolError_SanitizesUnsafeMessage(t *testing.T) {
+	cases := []struct {
+		name        string
+		pluginMsg   string
+		wantContent string
+	}{
+		{"path with slash", "db exec: open /var/lib/plekt/data.db: permission denied", "tool error"},
+		{"backslash path", `read C:\Users\GOSU\.env: forbidden`, "tool error"},
+		{"db extension", "schema mismatch in data.db migration", "tool error"},
+		{"wasm extension", "failed to load plugin.wasm", "tool error"},
+		{"token marker", "bad bearer token for upstream", "tool error"},
+		{"token literal", "stored token mismatch", "tool error"},
+		{"safe entry message", "entry not found: 118", "entry not found: 118"},
+		{"safe required field", "title is required", "title is required"},
+	}
+	meta := loader.PluginMCPMeta{
+		PluginName: "myplugin",
+		Tools:      []loader.MCPTool{{Name: "do_thing"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			mgr := newFakeManager()
+			mgr.callErr["myplugin/do_thing"] = &loader.PluginToolError{Message: tc.pluginMsg}
+
+			d := NewPluginDispatcher(mgr, meta)
+			result, err := d.Dispatch(context.Background(), "do_thing", json.RawMessage(`{}`))
+			if err != nil {
+				t.Fatalf("Dispatch: %v", err)
+			}
+			if !result.IsError {
+				t.Fatal("IsError should be true")
+			}
+			if len(result.Content) != 1 || result.Content[0].Text != tc.wantContent {
+				t.Errorf("Content[0].Text = %q, want %q", result.Content[0].Text, tc.wantContent)
+			}
+		})
+	}
+}
+
 func TestFederatedDispatcher_ListTools(t *testing.T) {
 	mgr := newFakeManager()
 	mgr.plugins = []loader.PluginInfo{

@@ -551,7 +551,11 @@ func (m *managerImpl) Load(ctx context.Context, pluginDir string) (PluginInfo, e
 			rawMCPYAML,
 			revoked,
 		); err != nil {
-			return PluginInfo{}, err
+			if !allowUnsigned {
+				return PluginInfo{}, err
+			}
+			slog.Warn("ignoring mcp.yaml signature failure (allowUnsigned=true)",
+				"plugin", manifest.Name, "error", err)
 		}
 	}
 

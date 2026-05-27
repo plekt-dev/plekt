@@ -177,14 +177,14 @@ func TestLoad_MissingMCPYAML(t *testing.T) {
 
 func TestLoad_InvalidSignature(t *testing.T) {
 	mgr, pluginRoot, _ := newTestManager(t)
+	AllowUnsignedPlugins(mgr, false)
+
 	// sign=false → placeholder pubkey + signature in mcp.yaml.
 	makePluginDir(t, pluginRoot, "bad-sig", false)
 	dir := filepath.Join(pluginRoot, "bad-sig")
 
 	// Pin the plugin in the registry snapshot to a real key the file is
-	// NOT signed with: verification must reject before WASM init. Without
-	// the snapshot the test manager's allowUnsigned=true would skip the
-	// check entirely.
+	// NOT signed with: verification must reject before WASM init.
 	realPub, _, _, _ := generateKeyPair(t)
 	WireRegistrySnapshot(mgr, map[string]RegistryEntrySnapshot{
 		"bad-sig": {PublicKey: realPub},
@@ -474,6 +474,8 @@ func TestPluginMCPHandler_ListPlugins_StatusFilter(t *testing.T) {
 func TestLoad_SignatureVerifiedBeforeWASMInit(t *testing.T) {
 	// Bad signature must fail BEFORE WASM init: never ErrWASMInit.
 	mgr, pluginRoot, _ := newTestManager(t)
+	AllowUnsignedPlugins(mgr, false)
+
 	makePluginDir(t, pluginRoot, "badsig2", false) // placeholder signature
 	dir := filepath.Join(pluginRoot, "badsig2")
 

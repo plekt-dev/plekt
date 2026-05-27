@@ -3,12 +3,39 @@ package mcp
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
 
 	"github.com/plekt-dev/plekt/internal/loader"
 )
+
+// pluginToolErrorResult converts a *loader.PluginToolError (a controlled error
+// returned by WASM plugin code) into a ToolsCallResult with IsError=true so the
+// caller can forward it as a successful MCP response carrying the plugin's
+// original error message. Returns ok=false for any other error (host/runtime).
+//
+// The plugin's raw message is sanitized via isSafeErrorMessage before being
+// forwarded to clients. Messages containing filesystem paths, tokens, or other
+// internal markers are replaced with a generic "tool error" string and the
+// original is written to slog for operators.
+func pluginToolErrorResult(err error) (ToolsCallResult, bool) {
+	var pterr *loader.PluginToolError
+	if !errors.As(err, &pterr) {
+		return ToolsCallResult{}, false
+	}
+	msg := pterr.Message
+	if !isSafeErrorMessage(msg) {
+		slog.Warn("plugin tool error contained unsafe markers; sanitized before forwarding",
+			"original_error", msg)
+		msg = "tool error"
+	}
+	return ToolsCallResult{
+		IsError: true,
+		Content: []ContentItem{{Type: "text", Text: msg}},
+	}, true
+}
 
 // BuiltinToolFunc is a function type for dispatching built-in system tools.
 type BuiltinToolFunc func(ctx context.Context, args json.RawMessage) (json.RawMessage, error)
@@ -132,6 +159,9 @@ func (d *pluginDispatcher) ListTools() []ToolDescriptor {
 func (d *pluginDispatcher) Dispatch(ctx context.Context, name string, arguments json.RawMessage) (ToolsCallResult, error) {
 	out, err := d.manager.CallPlugin(ctx, d.pluginName, name, arguments)
 	if err != nil {
+		if r, ok := pluginToolErrorResult(err); ok {
+			return r, nil
+		}
 		return ToolsCallResult{}, err
 	}
 	return ToolsCallResult{
@@ -290,6 +320,9 @@ func (d *federatedDispatcher) Dispatch(ctx context.Context, name string, argumen
 		actualPlugin := unsanitizePluginName(pluginName, d.manager)
 		out, err := d.manager.CallPlugin(ctx, actualPlugin, toolName, arguments)
 		if err != nil {
+			if r, ok := pluginToolErrorResult(err); ok {
+				return r, nil
+			}
 			return ToolsCallResult{}, err
 		}
 		return ToolsCallResult{

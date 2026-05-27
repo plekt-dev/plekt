@@ -148,7 +148,7 @@ func (e *PluginMCPEndpoint) handleToolsCall(w http.ResponseWriter, r *http.Reque
 	result, err := e.dispatcher.Dispatch(r.Context(), params.Name, params.Arguments)
 	durationMs := time.Since(start).Milliseconds()
 
-	isError := err != nil
+	isError := err != nil || result.IsError
 	if e.bus != nil {
 		e.bus.Emit(r.Context(), eventbus.Event{
 			Name:         eventbus.EventMCPToolCalled,
